@@ -162,7 +162,7 @@ python-bidi==0.6.6
 python-dateutil==2.9.0.post0
 python-json-logger==2.0.4
 pytz==2022.7.1
-pywin32==311
+python==3.10.13
 pyxnat==1.6.3
 PyYAML==6.0.2
 pyzmq==27.0.2
