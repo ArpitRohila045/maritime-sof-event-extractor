@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Scanned PDF OCR & Table Extractor</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { font-family: Inter, Roboto, Arial, sans-serif; background: #f6f8ff; }
+    .card { border-radius: 16px; box-shadow: 0 8px 30px rgba(63,63,161,0.08); }
+    .title { background: linear-gradient(90deg,#4e54c8,#8f94fb); -webkit-background-clip:text; -webkit-text-fill-color:transparent; font-weight:800; font-size:1.6rem;}
+    .small-muted { font-size:0.88rem; color:#6b7280; }
+  </style>
+</head>
+<body>
+  <div class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-9">
+        <div class="card p-4">
+          <div class="d-flex align-items-center mb-3">
+            <div class="me-3">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><path d="M3 7H21" stroke="#6b6ff0" stroke-width="2" stroke-linecap="round"/><path d="M7 3v4" stroke="#6b6ff0" stroke-width="2" stroke-linecap="round"/><path d="M17 3v4" stroke="#6b6ff0" stroke-width="2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="title">Scanned PDF OCR Extractor</div>
+              <div class="small-muted">Token-driven schema detection. No OpenCV. Trailing sparse rows dropped.</div>
+            </div>
+          </div>
+
+          <form id="uploadForm" class="mb-3">
+            <div class="mb-3">
+              <label for="pdfFile" class="form-label fw-semibold">Select scanned PDF</label>
+              <input class="form-control" type="file" id="pdfFile" name="pdf" accept=".pdf" required>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" type="submit"><i class="fa-solid fa-magic me-2"></i>Upload & Extract</button>
+              <button id="clearBtn" class="btn btn-outline-secondary" type="button">Clear</button>
+              <div id="loadingSpinner" class="spinner-border text-primary ms-auto" role="status" style="display:none"></div>
+            </div>
+          </form>
+
+          <div id="result"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/js/all.min.js"></script>
+  <script>
+    const form = document.getElementById('uploadForm');
+    const spinner = document.getElementById('loadingSpinner');
+    const resultDiv = document.getElementById('result');
+    const fileInput = document.getElementById('pdfFile');
+    const clearBtn = document.getElementById('clearBtn');
+
+    clearBtn.addEventListener('click', () => {
+      resultDiv.innerHTML = '';
+      fileInput.value = '';
+    });
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      if (!fileInput.files.length) {
+        resultDiv.innerHTML = `<div class="alert alert-warning">Please select a PDF file.</div>`;
+        return;
+      }
+      spinner.style.display = 'inline-block';
+      resultDiv.innerHTML = '';
+      const formData = new FormData(form);
+
+      fetch('/upload', {
+        method: 'POST',
+        body: formData
+      })
+      .then(res => res.json())
+      .then(data => {
+        spinner.style.display = 'none';
+        if (data.error) {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${escapeHtml(data.error)}</div>`;
+        } else {
+          resultDiv.innerHTML = renderResult(data.data || {});
+        }
+      })
+      .catch(err => {
+        spinner.style.display = 'none';
+        console.error(err);
+        resultDiv.innerHTML = `<div class="alert alert-danger">Error processing file.</div>`;
+      });
+    });
+
+    function escapeHtml(s) {
+      if (s === null || s === undefined) return '';
+      return String(s).replace(/[&<>"'`=\/]/g, function (c) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'}[c];
+      });
+    }
+
+    function renderResult(data) {
+      let html = '<h5 class="mt-3 mb-2">Results</h5>';
+      html += '<div class="accordion" id="resultAccordion">';
+      html += accordionItem('Key-Value', renderKeyValue(data["Key-Value"] || []), true);
+      html += accordionItem('Events', renderEvents(data["Events"] || []), false);
+      html += accordionItem('Tables', renderTablesSection(data["Tables"] || []), false);
+      html += accordionItem('Misc', renderMisc(data["Misc"] || []), false);
+      html += '</div>';
+      return html;
+    }
+
+    function accordionItem(title, bodyHtml, show=true) {
+      const collapseId = 'collapse_' + title.replace(/\s+/g,'_');
+      return `
+        <div class="accordion-item mb-2">
+          <h2 class="accordion-header">
+            <button class="accordion-button ${show ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+              <i class="fa-solid fa-circle-dot me-2"></i> ${escapeHtml(title)}
+            </button>
+          </h2>
+          <div id="${collapseId}" class="accordion-collapse collapse ${show ? 'show' : ''}">
+            <div class="accordion-body">${bodyHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderKeyValue(kvArr) {
+      if (!kvArr || kvArr.length === 0) return `<div class="text-muted">No key-value pairs found.</div>`;
+      let out = '<ul class="list-group">';
+      kvArr.forEach(obj => {
+        for (const k in obj) {
+          out += `<li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div><strong>${escapeHtml(k)}</strong><div class="small text-muted">${escapeHtml(String(obj[k]).slice(0,200))}</div></div>
+                    <div class="text-end fw-semibold">${escapeHtml(obj[k])}</div>
+                  </li>`;
+        }
+      });
+      out += '</ul>';
+      return out;
+    }
+
+    function renderEvents(eventsArr) {
+      if (!eventsArr || eventsArr.length === 0) return `<div class="text-muted">No events (no table detected or first table empty).</div>`;
+      if (Array.isArray(eventsArr) && eventsArr.length>0 && typeof eventsArr[0] === 'object') {
+        const headers = Object.keys(eventsArr[0]);
+        let out = `<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr>`;
+        headers.forEach(h => out += `<th>${escapeHtml(h)}</th>`);
+        out += `</tr></thead><tbody>`;
+        eventsArr.forEach(row => {
+          out += `<tr>`;
+          headers.forEach(h => out += `<td>${escapeHtml(row[h] || '')}</td>`);
+          out += `</tr>`;
+        });
+        out += `</tbody></table></div>`;
+        return out;
+      } else {
+        let out = '<ul class="list-group">';
+        eventsArr.forEach(e => out += `<li class="list-group-item">${escapeHtml(typeof e === 'string' ? e : JSON.stringify(e))}</li>`);
+        out += '</ul>';
+        return out;
+      }
+    }
+
+    function renderTablesSection(tablesArr) {
+      if (!tablesArr || tablesArr.length === 0) return `<div class="text-muted">No tables found.</div>`;
+      let out = '';
+      tablesArr.forEach((tbl, idx) => {
+        const schema = tbl.schema || [];
+        const rows = tbl.rows || [];
+        out += `<div class="mb-3 p-2 border rounded bg-white">`;
+        out += `<div class="d-flex align-items-center mb-2">
+                  <div><strong>Table ${idx+1}</strong> <span class="small text-muted ms-2">(${schema.length} columns, ${rows.length} rows)</span></div>
+                  <div class="ms-auto">
+                    <button class="btn btn-sm btn-outline-primary me-2" onclick="downloadTableCSV(${idx})"><i class="fa-solid fa-file-csv me-1"></i>CSV</button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="showSchemaJson(${idx})"><i class="fa-solid fa-info-circle me-1"></i>Schema</button>
+                  </div>
+                </div>`;
+        if (rows.length > 0) {
+          out += `<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr>`;
+          schema.forEach(h => out += `<th>${escapeHtml(h)}</th>`);
+          out += `</tr></thead><tbody>`;
+          rows.forEach(r => {
+            out += `<tr>`;
+            schema.forEach(h => out += `<td>${escapeHtml(r[h] || "")}</td>`);
+            out += `</tr>`;
+          });
+          out += `</tbody></table></div>`;
+        } else {
+          out += `<div class="text-muted">Table detected but contains no rows.</div>`;
+        }
+        out += `</div>`;
+      });
+      window.__extracted_tables = tablesArr;
+      return out;
+    }
+
+    function renderMisc(miscArr) {
+      if (!miscArr || miscArr.length === 0) return `<div class="text-muted">No miscellaneous text found.</div>`;
+      let out = '<ul class="list-group">';
+      miscArr.forEach(m => out += `<li class="list-group-item">${escapeHtml(m)}</li>`);
+      out += '</ul>';
+      return out;
+    }
+
+    function downloadTableCSV(idx) {
+      const tables = window.__extracted_tables || [];
+      if (!tables[idx]) return alert('Table not found');
+      const tbl = tables[idx];
+      const schema = tbl.schema || [];
+      const rows = tbl.rows || [];
+      let csv = '';
+      csv += schema.map(h => `"${h.replace(/"/g,'""')}"`).join(',') + '\r\n';
+      rows.forEach(r => {
+        const line = schema.map(h => `"${String(r[h] || '').replace(/"/g,'""')}"`).join(',');
+        csv += line + '\r\n';
+      });
+      const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `table_${idx+1}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function showSchemaJson(idx) {
+      const tables = window.__extracted_tables || [];
+      if (!tables[idx]) return alert('Table not found');
+      const tbl = tables[idx];
+      const popup = window.open('', '_blank', 'width=600,height=600,scrollbars=yes');
+      popup.document.write(`<pre>${escapeHtml(JSON.stringify(tbl, null, 2))}</pre>`);
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

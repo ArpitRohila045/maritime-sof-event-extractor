@@ -1,0 +1,40 @@
+<View>
+  <Text name="sof_text" value="$text" />
+
+  <Labels name="labels" toName="sof_text" required="true">
+    <Label value="NOR_Tendered"/>
+    <Label value="Port_Loading"/>
+    <Label value="SUPPLIED"/>
+    <Label value="loading-completed"/>
+    <Label value="dw-hour-stopped-to"/>
+    <Label value="Port_Discharge"/>
+    <Label value="meal-hour-of-the-port"/>
+    <Label value="ARRIVAL"/>
+    <Label value="Agent_Name"/>
+    <Label value="dw-quantity-laod"/>
+    <Label value="working-hour-of-the-port"/>
+    <Label value="Quantity_Total"/>
+    <Label value="vessel-pilot-on-board"/>
+    <Label value="Cargo_Description"/>
+    <Label value="Pilot_On_Board_Berthing"/>
+    <Label value="Consignee"/>
+    <Label value="local time"/>
+    <Label value="dw-hour-worked-to"/>
+    <Label value="Vessel_Name"/>
+    <Label value="dw-day"/>
+    <Label value="charter-party"/>
+    <Label value="dw-hour-worked-from"/>
+    <Label value="Master_Name"/>
+    <Label value="DW-date"/>
+    <Label value="port"/>
+    <Label value="loading-commenced"/>
+    <Label value="dw-remark"/>
+    <Label value="dw-no-of-gangs"/>
+    <Label value="DEPARTURE"/>
+    <Label value="owner"/>
+    <Label value="dw-hour-stopped-from"/>
+    <Label value="vessel-arrived"/>
+    <Label value="ship position"/>
+    <Label value="Shipper"/>
+  </Labels>
+</View>
